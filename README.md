@@ -11,7 +11,7 @@ Progressive Web App (PWA) de quiz de aviação com 1.270 questões oficiais do C
 
 ## Por que existe
 
-O AeroQuiz nasceu para uma pessoa: minha esposa, que estava no processo seletivo de comissária de bordo da LATAM.
+O AeroQuiz nasceu para uma pessoa muito especial para mim, que estava no processo seletivo de comissária de bordo da LATAM.
 
 O material oficial do CMS ANAC são 1.281 questões espalhadas por quatro documentos DOCX, com os gabaritos em imagens separadas. Estudar assim significa alternar entre arquivos e conferir resposta por resposta, à mão. Em vez de imprimir tudo, escrevi um pipeline que lê os DOCX oficiais, separa enunciado e alternativas, cruza com os gabaritos e monta um quiz com correção instantânea e progresso salvo.
 
