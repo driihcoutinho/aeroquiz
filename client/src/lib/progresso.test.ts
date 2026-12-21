@@ -104,3 +104,48 @@ describe("rodada salva", () => {
     expect(loadRound(store, NOW)).toBeNull();
   });
 });
+
+describe("armazenamento bloqueado", () => {
+  const broken: KV = {
+    getItem: () => {
+      throw new DOMException("bloqueado", "SecurityError");
+    },
+    setItem: () => {
+      throw new DOMException("cheio", "QuotaExceededError");
+    },
+    removeItem: () => {
+      throw new DOMException("bloqueado", "SecurityError");
+    },
+  };
+
+  it("leitura com erro cai no padrao em vez de quebrar", () => {
+    expect(loadPrefs(broken)).toEqual(DEFAULT_PREFS);
+    expect(loadRound(broken, NOW)).toBeNull();
+  });
+
+  it("gravacao com erro nao derruba quem chamou", () => {
+    expect(() => saveRound(round, broken, NOW)).not.toThrow();
+    expect(() => savePrefs(DEFAULT_PREFS, broken)).not.toThrow();
+    expect(() => clearRound(broken)).not.toThrow();
+  });
+
+  it("sem acesso ao localStorage usa memoria durante a sessao", () => {
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+    Object.defineProperty(globalThis, "localStorage", {
+      configurable: true,
+      get() {
+        throw new DOMException("bloqueado", "SecurityError");
+      },
+    });
+    try {
+      expect(loadPrefs()).toEqual(DEFAULT_PREFS);
+      savePrefs({ roundSize: 20, timer: true });
+      expect(loadPrefs()).toEqual({ roundSize: 20, timer: true });
+      saveRound(round);
+      expect(loadRound()).toEqual(round);
+    } finally {
+      if (descriptor) Object.defineProperty(globalThis, "localStorage", descriptor);
+      else delete (globalThis as { localStorage?: unknown }).localStorage;
+    }
+  });
+});

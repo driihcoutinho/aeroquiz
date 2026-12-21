@@ -20,6 +20,40 @@ const LEGACY_KEY = "quiz-progress";
 const ROUND_TTL = 7 * 24 * 60 * 60 * 1000;
 const SIZES: readonly RoundSize[] = [10, 20, "todas"];
 
+const memoryData = new Map<string, string>();
+const memoryStore: KV = {
+  getItem: (k) => memoryData.get(k) ?? null,
+  setItem: (k, v) => void memoryData.set(k, v),
+  removeItem: (k) => void memoryData.delete(k),
+};
+
+function browserStore(): KV {
+  try {
+    const store = globalThis.localStorage;
+    store.getItem(PREFS_KEY);
+    return store;
+  } catch {
+    return memoryStore;
+  }
+}
+
+function read(store: KV, key: string): string | null {
+  try {
+    return store.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function write(store: KV, key: string, value: string | null): void {
+  try {
+    if (value === null) store.removeItem(key);
+    else store.setItem(key, value);
+  } catch {
+    return;
+  }
+}
+
 function parse(raw: string | null): unknown {
   if (raw === null) return null;
   try {
@@ -40,37 +74,37 @@ function isRound(value: unknown): value is Round {
   return Number.isInteger(r.current) && (r.current as number) >= 0 && (r.current as number) <= r.questionIds.length;
 }
 
-export function loadRound(store: KV = localStorage, now: number = Date.now()): Round | null {
-  store.removeItem(LEGACY_KEY);
-  const saved = parse(store.getItem(ROUND_KEY)) as { round?: unknown; savedAt?: unknown } | null;
+export function loadRound(store: KV = browserStore(), now: number = Date.now()): Round | null {
+  write(store, LEGACY_KEY, null);
+  const saved = parse(read(store, ROUND_KEY)) as { round?: unknown; savedAt?: unknown } | null;
   const valid =
     saved !== null &&
     typeof saved.savedAt === "number" &&
     now - saved.savedAt <= ROUND_TTL &&
     isRound(saved.round);
   if (!valid) {
-    store.removeItem(ROUND_KEY);
+    write(store, ROUND_KEY, null);
     return null;
   }
   return saved.round as Round;
 }
 
-export function saveRound(round: Round, store: KV = localStorage, now: number = Date.now()): void {
-  store.setItem(ROUND_KEY, JSON.stringify({ round, savedAt: now }));
+export function saveRound(round: Round, store: KV = browserStore(), now: number = Date.now()): void {
+  write(store, ROUND_KEY, JSON.stringify({ round, savedAt: now }));
 }
 
-export function clearRound(store: KV = localStorage): void {
-  store.removeItem(ROUND_KEY);
+export function clearRound(store: KV = browserStore()): void {
+  write(store, ROUND_KEY, null);
 }
 
-export function loadPrefs(store: KV = localStorage): Prefs {
-  const saved = parse(store.getItem(PREFS_KEY)) as Partial<Prefs> | null;
+export function loadPrefs(store: KV = browserStore()): Prefs {
+  const saved = parse(read(store, PREFS_KEY)) as Partial<Prefs> | null;
   if (saved === null || !SIZES.includes(saved.roundSize as RoundSize) || typeof saved.timer !== "boolean") {
     return DEFAULT_PREFS;
   }
   return { roundSize: saved.roundSize as RoundSize, timer: saved.timer };
 }
 
-export function savePrefs(prefs: Prefs, store: KV = localStorage): void {
-  store.setItem(PREFS_KEY, JSON.stringify(prefs));
+export function savePrefs(prefs: Prefs, store: KV = browserStore()): void {
+  write(store, PREFS_KEY, JSON.stringify(prefs));
 }
