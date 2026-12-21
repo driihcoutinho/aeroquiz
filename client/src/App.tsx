@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Analytics } from "@vercel/analytics/react";
 import Home from "@/pages/Home";
 import Quiz from "@/pages/Quiz";
 import Results from "@/pages/Results";
@@ -90,6 +91,7 @@ export default function App() {
           onHome={handleHome}
         />
       )}
+      <Analytics />
     </div>
   );
 }
