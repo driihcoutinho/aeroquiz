@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { ArrowLeft, Check, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { BarraAcao, ESPACO_BARRA } from "@/components/BarraAcao";
@@ -16,6 +17,10 @@ const LETTERS = ["A", "B", "C", "D"];
 const TIME_LIMIT = 30;
 
 export default function Quiz({ round, timer, onAnswer, onNext, onExit }: QuizProps) {
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [round.current]);
+
   const question = getQuestion(round.questionIds[round.current]);
   if (!question) return null;
 
