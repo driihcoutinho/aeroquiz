@@ -1,14 +1,7 @@
-import type { QuizModule } from "@shared/schema";
+import type { Question, QuizModule } from "@shared/schema";
 import { questionsByModule } from "@shared/data/questions";
 
-export interface Question {
-  id: string;
-  question: string;
-  options: string[];
-  correctAnswer: number;
-  category: string;
-  module: QuizModule;
-}
+export type { Question };
 
 export type RoundSize = 10 | 20 | "todas";
 export const TIMEOUT = -1;
