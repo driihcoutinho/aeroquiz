@@ -80,14 +80,15 @@ client/
   src/lib/progresso.ts   Rodada e preferências no localStorage, com validação
   src/pages/             Home, Quiz, Results
   src/components/        BarraAcao, CircularTimer e componentes Shadcn/ui
-  public/sw.js           Service worker: página da rede primeiro, assets do cache
+  public/sw.js           Service worker (lista de arquivos injetada no build)
 shared/
   schema.ts              Módulos e tipo da questão
   data/                  1.270 questões e gabaritos já processados
 scripts/                 Pipeline de extração dos DOCX oficiais da ANAC
+vite-sw.ts               Injeta no sw.js os arquivos do build e a versão do cache
 ```
 
-O service worker busca a página na rede primeiro e guarda uma cópia para abrir offline. Os arquivos de `assets/` têm hash no nome e vêm do cache. Nada recarrega sozinho: uma versão nova vale na próxima abertura, nunca no meio de uma questão.
+O service worker guarda, já na instalação, a página e todos os arquivos do build. A lista e o nome do cache são gerados a cada build por `vite-sw.ts`, a partir do hash do conteúdo, então não há versão para lembrar de trocar à mão. Online, a página vem da rede; offline, vem a cópia guardada junto com os assets dela. Uma versão nova instala ao lado da antiga e só assume quando o app é fechado e aberto de novo: nada recarrega no meio de uma questão, e o cache antigo é apagado nessa troca.
 
 ### O pipeline de extração
 

@@ -1,5 +1,7 @@
-const CACHE = "aeroquiz-v3";
-const SHELL = ["/", "/manifest.json", "/icon-192.png", "/icon-512.png", "/apple-touch-icon.png", "/favicon.png"];
+const VERSION = "__VERSION__";
+const PRECACHE = ["__PRECACHE__"];
+const CACHE = `aeroquiz-${VERSION}`;
+const SHELL = ["/", "/manifest.json", "/icon-192.png", "/icon-512.png", "/apple-touch-icon.png", "/favicon.png", ...PRECACHE];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)));
@@ -9,25 +11,23 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith("aeroquiz-") && k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
 
-async function networkFirst(request) {
-  const cache = await caches.open(CACHE);
+async function page(request) {
   try {
-    const response = await fetch(request);
-    if (response.ok) cache.put("/", response.clone());
-    return response;
+    return await fetch(request);
   } catch {
-    return (await cache.match("/")) ?? Response.error();
+    const cache = await caches.open(CACHE);
+    return (await cache.match("/", { ignoreVary: true })) ?? Response.error();
   }
 }
 
 async function cacheFirst(request) {
   const cache = await caches.open(CACHE);
-  const hit = await cache.match(request);
+  const hit = await cache.match(request, { ignoreVary: true });
   if (hit) return hit;
   const response = await fetch(request);
   if (response.ok) cache.put(request, response.clone());
@@ -36,7 +36,7 @@ async function cacheFirst(request) {
 
 async function staleWhileRevalidate(request, event) {
   const cache = await caches.open(CACHE);
-  const hit = await cache.match(request);
+  const hit = await cache.match(request, { ignoreVary: true });
   const update = fetch(request)
     .then((response) => {
       if (response.ok) cache.put(request, response.clone());
@@ -57,7 +57,7 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
 
   if (request.mode === "navigate") {
-    event.respondWith(networkFirst(request));
+    event.respondWith(page(request));
   } else if (url.pathname.startsWith("/assets/")) {
     event.respondWith(cacheFirst(request));
   } else {
