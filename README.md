@@ -5,8 +5,8 @@ Progressive Web App (PWA) de quiz de aviação com 1.270 questões oficiais do C
 | | |
 |---|---|
 | **Questões** | 1.270 extraídas de 4 documentos oficiais CMS ANAC |
-| **Stack** | React 18 + TypeScript · Express · Vite · TailwindCSS |
-| **Tipo** | Progressive Web App — instalável e funcional offline |
+| **Stack** | React 18 + TypeScript · Vite · TailwindCSS · Vitest |
+| **Tipo** | Site estático, instalável no celular e funcional sem internet |
 | **Rodar** | `npm install && npm run dev` |
 
 ## Por que existe
@@ -17,50 +17,39 @@ O material oficial do CMS ANAC são 1.281 questões espalhadas por quatro docume
 
 Ela não passou no processo. O aplicativo continuou de pé, e outros comissários passaram a usar para estudar, foi assim que o projeto virou um case que publiquei no LinkedIn.
 
-## Visão Geral
+## Como se usa
 
-AeroQuiz é uma aplicação de quiz interativa que apresenta questões oficiais de aviação organizadas em 4 módulos especializados baseados nos documentos CMS ANAC. O sistema oferece feedback instantâneo, salvamento automático de progresso e design moderno em tema amarelo/escuro.
+O uso real sempre foi estudar em intervalos curtos: na fila, no transporte, entre uma coisa e outra. O app é desenhado para isso.
 
-### Características Principais
+1. **Escolha o módulo** e o tamanho da rodada: 10, 20 ou todas as questões.
+2. **Responda.** O resultado e o botão de avançar ficam numa barra fixa embaixo, ao alcance do polegar.
+3. **Saia quando quiser.** A rodada fica salva no aparelho por 7 dias e aparece como "Continuar rodada" na tela inicial.
+4. **Revise os erros** no fim: cada questão errada aparece com a alternativa marcada e a certa.
 
-- **1.270 questões oficiais CMS ANAC** validadas
-- **4 módulos especializados** (ESS, RPA, PSS, CGA)
-- **Design amarelo/escuro** profissional
-- **Layout vertical responsivo**
-- **Salvamento automático de progresso** (24h)
-- **Feedback visual imediato** (verde/vermelho)
-- **Sistema simplificado** de contagem (acertos/erros por módulo)
-- **Progressive Web App (PWA)** - funciona offline
-- **Sistema de retomada** - continue de onde parou
+O cronômetro (30 segundos por questão) é opcional e vem desligado.
 
-## Módulos Disponíveis
+### Instalar no celular
 
-1. **GRUPO 1 - ESS** (391 questões) - Emergência, Segurança e Sobrevivência
-2. **GRUPO 2 - RPA** (329 questões) - Regulamentação da Profissão de Aeronauta
-3. **GRUPO 3 - PSS** (300 questões) - Primeiros Socorros e Saúde
-4. **GRUPO 4 - CGA** (250 questões) - Conhecimentos Gerais de Aeronaves
+- **Android (Chrome):** menu, "Instalar app" ou "Adicionar à tela inicial".
+- **iPhone (Safari):** botão de compartilhar, "Adicionar à Tela de Início".
 
-Cada módulo funciona de forma **independente** - você pode fazer um módulo por vez e o progresso é salvo automaticamente!
+Depois da primeira visita, o quiz inteiro funciona sem internet.
 
-## Design
+## Módulos
 
-**Paleta Amarela/Escura:**
-- Dark Navy (#192230) - Background
-- Dark Gray (#3d474e) - Cards
-- Vibrant Yellow (#ffcd00) - Accent principal
-- Darker Gray (#2c2f38) - Secundário
+1. **GRUPO 1 - ESS** (391 questões): Emergência, Segurança e Sobrevivência
+2. **GRUPO 2 - RPA** (329 questões): Regulamentação da Profissão de Aeronauta
+3. **GRUPO 3 - PSS** (300 questões): Primeiros Socorros e Saúde
+4. **GRUPO 4 - CGA** (250 questões): Conhecimentos Gerais de Aeronaves
+5. **Quiz Misto**: questões de todos os grupos
 
-**Feedback Visual:**
-- Verde claro (#d1f4e0) com borda verde - Resposta correta
-- Rosa claro (#ffd4d4) com borda vermelha - Resposta incorreta
+## Por que é estático
 
-## Sistema de Progresso
+A primeira versão tinha um servidor Express que guardava a sessão do quiz em memória. Isso funciona num servidor sempre ligado, mas não numa plataforma serverless: cada chamada pode cair numa instância diferente, e a sessão criada ao iniciar não existiria ao responder.
 
-- **Salvamento automático**: Ao clicar em "Início" durante o quiz
-- **Badge "Em progresso"**: Indica módulos com progresso salvo
-- **Dialog de retomada**: Pergunta se quer continuar ou começar novo
-- **Expiração**: Progresso mantido por 24 horas
-- **Indicador**: Mostra em qual questão você parou
+Como as questões já estão no código e a correção é uma comparação simples, toda a lógica foi para o navegador. O resultado é um site estático: sem servidor, sem custo de execução e funcionando offline.
+
+A consequência aceita é que o gabarito vai junto no bundle. Para uma ferramenta de estudo isso não importa: quem abre o DevTools para ver a resposta só engana a si mesmo.
 
 ## Como rodar
 
@@ -68,73 +57,41 @@ Requer Node.js 18 ou superior.
 
 ```bash
 npm install
-```
-
-```bash
 npm run dev
 ```
 
-A aplicação sobe em `http://localhost:5000` — API e cliente na mesma porta. Para usar outra, defina `PORT`:
+| Comando | O que faz |
+|---|---|
+| `npm run dev` | Servidor de desenvolvimento do Vite |
+| `npm test` | Testes da lógica do quiz e do progresso salvo (Vitest) |
+| `npm run check` | Verificação de tipos |
+| `npm run build` | Build de produção em `dist/` |
+| `npm run preview` | Serve o build localmente, com service worker |
 
-```bash
-PORT=3000 npm run dev
-```
+## Publicação
 
-Build de produção:
-
-```bash
-npm run build && npm start
-```
-
-Verificação de tipos:
-
-```bash
-npm run check
-```
+O repositório é publicado como projeto estático na Vercel. O `vercel.json` define o build (`npm run build`, saída em `dist/`) e serve o `sw.js` sem cache, para que uma versão nova do service worker seja vista na hora.
 
 ## Arquitetura
 
 ```
-client/          React 18 + TypeScript, servido pelo Vite em desenvolvimento
-  src/pages/     Home (seleção de módulo), Quiz, Results
-  src/components/  Componentes próprios + Shadcn/ui
-  public/sw.js   Service Worker — cache offline e atualização automática
-server/          Express + TypeScript
-  routes.ts      API de questões e progresso
-  storage.ts     Armazenamento em memória (interface pronta para PostgreSQL)
-  vite.ts        Middleware do Vite em dev, arquivos estáticos em produção
-shared/          Código compartilhado entre cliente e servidor
-  schema.ts      Schemas Zod — uma fonte de verdade para os dois lados
-  data/          1.270 questões e gabaritos já processados
-scripts/         Pipeline de extração dos DOCX oficiais da ANAC
+client/
+  src/lib/quiz.ts        Montagem da rodada, correção e resumo (funções puras)
+  src/lib/progresso.ts   Rodada e preferências no localStorage, com validação
+  src/pages/             Home, Quiz, Results
+  src/components/        BarraAcao, CircularTimer e componentes Shadcn/ui
+  public/sw.js           Service worker: página da rede primeiro, assets do cache
+shared/
+  schema.ts              Módulos e tipo da questão
+  data/                  1.270 questões e gabaritos já processados
+scripts/                 Pipeline de extração dos DOCX oficiais da ANAC
 ```
 
-O `shared/` existe para que cliente e servidor validem contra **o mesmo schema Zod**, sem duplicar tipo nem deixar contrato divergir.
+O service worker busca a página na rede primeiro e guarda uma cópia para abrir offline. Os arquivos de `assets/` têm hash no nome e vêm do cache. Nada recarrega sozinho: uma versão nova vale na próxima abertura, nunca no meio de uma questão.
 
 ### O pipeline de extração
 
-As questões não foram digitadas à mão. Os scripts em `scripts/` leem os DOCX oficiais da ANAC com `mammoth`, separam enunciado e alternativas por regex, cruzam com os gabaritos transcritos e rejeitam o que não bate. As 11 questões descartadas (de 1.281) tinham defeito de formatação no documento de origem — o parser prefere descartar a inserir questão com alternativa errada.
-
-## Tecnologias
-
-**Frontend:**
-- React 18 + TypeScript
-- Vite
-- TailwindCSS
-- Framer Motion (animações)
-- React Query (estado do servidor)
-- Shadcn/ui (componentes)
-- Wouter (roteamento)
-
-**Backend:**
-- Express.js + TypeScript
-- Zod (validação de schemas)
-- In-memory storage
-
-**Ferramentas:**
-- Mammoth (extração de DOCX)
-- Drizzle ORM (preparado para PostgreSQL)
-
+As questões não foram digitadas à mão. Os scripts em `scripts/` leem os DOCX oficiais da ANAC com `mammoth`, separam enunciado e alternativas por regex, cruzam com os gabaritos transcritos e rejeitam o que não bate. As 11 questões descartadas (de 1.281) tinham defeito de formatação no documento de origem: o parser prefere descartar a inserir questão com alternativa errada.
 
 ## Dados Oficiais
 
@@ -150,15 +107,9 @@ As questões foram extraídas de documentos oficiais ANAC:
 - PSS: 300/300 (100%)
 - CGA: 250/250 (100%)
 
-## Como Usar
+## Design
 
-1. **Escolha um módulo** na tela inicial
-2. **Continue de onde parou** ou comece um novo quiz
-3. **Responda as questões** - feedback instantâneo
-4. **Clique "Início"** a qualquer momento para pausar
-5. **Veja seus resultados** ao completar o módulo
-6. **Reinicie** ou volte para home
-
+Fundo azul-marinho (#192230), cartões em cinza-escuro e amarelo (#ffcd00) como destaque. Verde e vermelho só para certo e errado. Pensado primeiro para a tela do celular: conteúdo rolável entre um cabeçalho e uma barra de ação fixos, alvos de toque de pelo menos 48 px e respeito à área segura do iPhone.
 
 ## Licença
 
