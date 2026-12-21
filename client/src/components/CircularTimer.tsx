@@ -1,5 +1,4 @@
-import { useEffect, useState, useRef } from "react";
-import { motion } from "framer-motion";
+import { useEffect, useRef, useState } from "react";
 
 interface CircularTimerProps {
   duration: number;
@@ -7,83 +6,50 @@ interface CircularTimerProps {
   isPaused?: boolean;
 }
 
+const R = 18;
+const CIRCUMFERENCE = 2 * Math.PI * R;
+
 export function CircularTimer({ duration, onTimeUp, isPaused = false }: CircularTimerProps) {
   const [timeLeft, setTimeLeft] = useState(duration);
-  const [isUrgent, setIsUrgent] = useState(false);
-  const hasFiredRef = useRef(false);
+  const onTimeUpRef = useRef(onTimeUp);
+  onTimeUpRef.current = onTimeUp;
 
   useEffect(() => {
-    setTimeLeft(duration);
-    setIsUrgent(false);
-    hasFiredRef.current = false;
-  }, [duration]);
+    if (isPaused || timeLeft <= 0) return;
+    const id = setTimeout(() => {
+      const left = Math.max(0, timeLeft - 0.25);
+      setTimeLeft(left);
+      if (left === 0) onTimeUpRef.current();
+    }, 250);
+    return () => clearTimeout(id);
+  }, [isPaused, timeLeft]);
 
-  useEffect(() => {
-    if (isPaused || hasFiredRef.current) return;
-
-    const interval = setInterval(() => {
-      setTimeLeft((prev) => {
-        const newTime = prev - 0.1;
-        
-        if (newTime <= 5 && !isUrgent) {
-          setIsUrgent(true);
-        }
-        
-        if (newTime <= 0 && !hasFiredRef.current) {
-          hasFiredRef.current = true;
-          clearInterval(interval);
-          onTimeUp();
-          return 0;
-        }
-        
-        return newTime > 0 ? newTime : 0;
-      });
-    }, 100);
-
-    return () => clearInterval(interval);
-  }, [isPaused, onTimeUp, isUrgent]);
-
-  const percentage = (timeLeft / duration) * 100;
-  const circumference = 2 * Math.PI * 45;
-  const strokeDashoffset = circumference - (percentage / 100) * circumference;
+  const urgent = timeLeft <= 5;
+  const offset = CIRCUMFERENCE * (1 - timeLeft / duration);
 
   return (
-    <div className="relative w-24 h-24" data-testid="timer-circular">
-      <svg className="transform -rotate-90 w-full h-full">
+    <div className="relative w-11 h-11" data-testid="timer-circular" aria-label={`${Math.ceil(timeLeft)} segundos`}>
+      <svg viewBox="0 0 44 44" className="-rotate-90 w-full h-full">
+        <circle cx="22" cy="22" r={R} stroke="currentColor" strokeWidth="4" fill="none" className="text-muted" />
         <circle
-          cx="48"
-          cy="48"
-          r="45"
+          cx="22"
+          cy="22"
+          r={R}
           stroke="currentColor"
-          strokeWidth="6"
+          strokeWidth="4"
           fill="none"
-          className="text-muted"
-        />
-        <motion.circle
-          cx="48"
-          cy="48"
-          r="45"
-          stroke="currentColor"
-          strokeWidth="6"
-          fill="none"
-          strokeDasharray={circumference}
-          strokeDashoffset={strokeDashoffset}
+          strokeDasharray={CIRCUMFERENCE}
+          strokeDashoffset={offset}
           strokeLinecap="round"
-          className={isUrgent ? "text-destructive" : "text-primary"}
-          animate={isUrgent ? { scale: [1, 1.05, 1] } : {}}
-          transition={{ duration: 0.5, repeat: isUrgent ? Infinity : 0 }}
+          className={`transition-[stroke-dashoffset] duration-200 ${urgent ? "text-destructive" : "text-primary"}`}
         />
       </svg>
-      <div className="absolute inset-0 flex items-center justify-center">
-        <motion.span
-          className={`text-3xl font-bold ${isUrgent ? "text-destructive animate-pulse-glow" : "text-foreground"}`}
-          data-testid="text-timer-value"
-          animate={isUrgent ? { scale: [1, 1.1, 1] } : {}}
-          transition={{ duration: 0.5, repeat: isUrgent ? Infinity : 0 }}
-        >
-          {Math.ceil(timeLeft)}
-        </motion.span>
-      </div>
+      <span
+        className={`absolute inset-0 flex items-center justify-center text-sm font-bold ${urgent ? "text-destructive" : "text-foreground"}`}
+        data-testid="text-timer-value"
+      >
+        {Math.ceil(timeLeft)}
+      </span>
     </div>
   );
 }
