@@ -1,106 +1,75 @@
-import { motion } from "framer-motion";
-import { Trophy, CheckCircle, XCircle, RotateCcw } from "lucide-react";
+import { Check, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { BarraAcao, ESPACO_BARRA } from "@/components/BarraAcao";
+import { TIMEOUT, type Summary } from "@/lib/quiz";
 
 interface ResultsProps {
-  correctAnswers: number;
-  totalQuestions: number;
-  onRestart: () => void;
-  onGoHome: () => void;
-  moduleName?: string;
+  summary: Summary;
+  moduleName: string;
+  onRestart(): void;
+  onHome(): void;
 }
 
-export default function Results({ correctAnswers, totalQuestions, onRestart, onGoHome, moduleName }: ResultsProps) {
-  const incorrectAnswers = totalQuestions - correctAnswers;
-  const percentage = Math.round((correctAnswers / totalQuestions) * 100);
-  
+const LETTERS = ["A", "B", "C", "D"];
+
+export default function Results({ summary, moduleName, onRestart, onHome }: ResultsProps) {
+  const percentage = summary.total === 0 ? 0 : Math.round((summary.correct / summary.total) * 100);
+
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center p-4">
-      <motion.div
-        initial={{ opacity: 0, scale: 0.9 }}
-        animate={{ opacity: 1, scale: 1 }}
-        transition={{ duration: 0.5 }}
-        className="w-full max-w-2xl"
-      >
-        <Card className="p-8 md:p-12 shadow-2xl border border-border bg-card">
-          <div className="text-center space-y-8">
-            <motion.div
-              initial={{ scale: 0 }}
-              animate={{ scale: 1 }}
-              transition={{ delay: 0.2, type: "spring", stiffness: 200 }}
-              className="flex justify-center"
-            >
-              <Trophy className="w-24 h-24 md:w-32 md:h-32 text-primary" data-testid="icon-trophy" />
-            </motion.div>
+    <div className="min-h-[100dvh] bg-background">
+      <main className={`px-4 pt-[calc(1.5rem+env(safe-area-inset-top))] ${ESPACO_BARRA}`}>
+        <div className="mx-auto max-w-2xl space-y-6">
+          <section className="rounded-3xl bg-card p-6 text-center space-y-1">
+            <p className="text-sm text-muted-foreground" data-testid="text-module-name">{moduleName}</p>
+            <p className="text-4xl font-extrabold text-foreground tabular-nums" data-testid="text-correct">
+              {summary.correct} de {summary.total}
+            </p>
+            <p className="text-muted-foreground" data-testid="text-percentage">{percentage}% de acerto</p>
+          </section>
 
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 0.3 }}
-              className="space-y-4"
-            >
-              <h1 className="text-4xl md:text-5xl font-extrabold text-primary-foreground bg-primary px-6 py-3 rounded-lg inline-block" data-testid="text-results-title">
-                Módulo Concluído!
-              </h1>
-              {moduleName && (
-                <p className="text-lg text-muted-foreground font-medium" data-testid="text-module-name">
-                  {moduleName}
-                </p>
-              )}
-              <p className="text-2xl text-muted-foreground font-semibold" data-testid="text-percentage">
-                {percentage}% de acerto
+          <section className="space-y-3">
+            <h2 className="text-sm font-semibold text-muted-foreground">Revise os erros</h2>
+            {summary.wrong.length === 0 ? (
+              <p className="rounded-2xl border-2 border-border bg-card p-4 text-foreground" data-testid="text-no-errors">
+                Nenhum erro nesta rodada
               </p>
-            </motion.div>
+            ) : (
+              summary.wrong.map(({ question, selected }) => (
+                <article
+                  key={question.id}
+                  className="rounded-2xl border-2 border-border bg-card p-4 space-y-3"
+                  data-testid={`review-${question.id}`}
+                >
+                  <p className="font-semibold leading-snug text-foreground">{question.question}</p>
+                  <p className="flex items-start gap-2 text-sm text-destructive">
+                    <X className="shrink-0 mt-0.5 w-4 h-4" />
+                    <span>
+                      {selected === TIMEOUT
+                        ? "Sem resposta (tempo esgotado)"
+                        : `${LETTERS[selected]}) ${question.options[selected]}`}
+                    </span>
+                  </p>
+                  <p className="flex items-start gap-2 text-sm text-[hsl(var(--success))]">
+                    <Check className="shrink-0 mt-0.5 w-4 h-4" />
+                    <span>
+                      {LETTERS[question.correctAnswer]}) {question.options[question.correctAnswer]}
+                    </span>
+                  </p>
+                </article>
+              ))
+            )}
+          </section>
+        </div>
+      </main>
 
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.4 }}
-              className="space-y-6"
-            >
-              <div className="grid grid-cols-2 gap-6">
-                <div className="flex flex-col items-center gap-3 p-6 rounded-2xl bg-[#d1f4e0] border-2 border-[#22c55e]">
-                  <CheckCircle className="w-12 h-12 text-[#16a34a]" />
-                  <span className="text-4xl font-bold text-[#15803d]" data-testid="text-correct">{correctAnswers}</span>
-                  <span className="text-sm font-semibold text-[#16a34a]">Acertos</span>
-                </div>
-                <div className="flex flex-col items-center gap-3 p-6 rounded-2xl bg-[#ffd4d4] border-2 border-[#ef4444]">
-                  <XCircle className="w-12 h-12 text-[#dc2626]" />
-                  <span className="text-4xl font-bold text-[#991b1b]" data-testid="text-incorrect">{incorrectAnswers}</span>
-                  <span className="text-sm font-semibold text-[#dc2626]">Erros</span>
-                </div>
-              </div>
-            </motion.div>
-
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 0.5 }}
-              className="space-y-3 pt-4"
-            >
-              <Button
-                size="lg"
-                onClick={onRestart}
-                className="w-full px-8 py-6 text-xl font-bold rounded-2xl shadow-lg hover:shadow-xl"
-                data-testid="button-restart"
-              >
-                <RotateCcw className="w-6 h-6 mr-2" />
-                Reiniciar Módulo
-              </Button>
-              <Button
-                size="lg"
-                variant="outline"
-                onClick={onGoHome}
-                className="w-full px-8 py-6 text-xl font-bold rounded-2xl"
-                data-testid="button-home"
-              >
-                Início
-              </Button>
-            </motion.div>
-          </div>
-        </Card>
-      </motion.div>
+      <BarraAcao>
+        <Button onClick={onHome} variant="outline" className="h-12 px-6 rounded-full text-base" data-testid="button-home">
+          Início
+        </Button>
+        <Button onClick={onRestart} className="flex-1 h-12 rounded-full text-base font-semibold" data-testid="button-restart">
+          Nova rodada
+        </Button>
+      </BarraAcao>
     </div>
   );
 }

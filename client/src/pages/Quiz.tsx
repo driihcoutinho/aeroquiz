@@ -1,259 +1,127 @@
-import { useState, useEffect, useRef, useCallback } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { ArrowLeft, Check, X, Clock } from "lucide-react";
+import { useEffect } from "react";
+import { ArrowLeft, Check, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import type { Question, QuizResult } from "@shared/schema";
+import { BarraAcao, ESPACO_BARRA } from "@/components/BarraAcao";
+import { CircularTimer } from "@/components/CircularTimer";
+import { getQuestion, TIMEOUT, type Answer, type Round } from "@/lib/quiz";
 
 interface QuizProps {
-  questions: Question[];
-  onAnswer: (questionIndex: number, selectedAnswer: number, timeSpent: number) => Promise<QuizResult>;
-  onComplete: () => void;
-  onProgress?: (index: number, correctAnswers: number) => void;
-  initialQuestionIndex?: number;
-  moduleName?: string;
+  round: Round;
+  timer: boolean;
+  onAnswer(a: Answer): void;
+  onNext(): void;
+  onExit(): void;
 }
 
-export default function Quiz({ questions, onAnswer, onComplete, onProgress, initialQuestionIndex = 0, moduleName }: QuizProps) {
-  const [currentQuestionIndex, setCurrentQuestionIndex] = useState(initialQuestionIndex);
-  const [selectedAnswer, setSelectedAnswer] = useState<number | null>(null);
-  const [showResult, setShowResult] = useState(false);
-  const [result, setResult] = useState<QuizResult | null>(null);
-  const [timeSpent, setTimeSpent] = useState(0);
-  const [startTime, setStartTime] = useState(Date.now());
-  const isSubmittingRef = useRef(false);
-  const hasSubmittedRef = useRef(false);
+const LETTERS = ["A", "B", "C", "D"];
+const TIME_LIMIT = 30;
 
-  const currentQuestion = questions[currentQuestionIndex];
-  const totalQuestions = questions.length;
-  const progressPercent = ((currentQuestionIndex + 1) / totalQuestions) * 100;
-
+export default function Quiz({ round, timer, onAnswer, onNext, onExit }: QuizProps) {
   useEffect(() => {
-    setStartTime(Date.now());
-    setTimeSpent(0);
-    // Resetar refs aqui DEPOIS da transição para evitar race conditions
-    isSubmittingRef.current = false;
-    hasSubmittedRef.current = false;
-  }, [currentQuestionIndex]);
+    window.scrollTo(0, 0);
+  }, [round.current]);
 
-  // Timer continua contando sempre
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setTimeSpent((Date.now() - startTime) / 1000);
-    }, 100);
-    return () => clearInterval(interval);
-  }, [startTime]);
+  const question = getQuestion(round.questionIds[round.current]);
+  if (!question) return null;
 
-  const handleAnswer = async (answerIndex: number) => {
-    if (hasSubmittedRef.current || isSubmittingRef.current) return;
-
-    isSubmittingRef.current = true;
-    hasSubmittedRef.current = true;
-    setSelectedAnswer(answerIndex);
-    setShowResult(true);
-    
-    const finalTimeSpent = (Date.now() - startTime) / 1000;
-    
-    try {
-      const quizResult = await onAnswer(currentQuestionIndex, answerIndex, finalTimeSpent);
-      setResult(quizResult);
-    } catch (error) {
-      console.error("Error submitting answer:", error);
-      isSubmittingRef.current = false;
-      hasSubmittedRef.current = false;
-      setSelectedAnswer(null);
-      setShowResult(false);
-    }
-  };
-
-  const handleTimeUp = useCallback(async () => {
-    if (hasSubmittedRef.current || isSubmittingRef.current) return;
-
-    const questionTimeLimit = questions[currentQuestionIndex]?.timeLimit || 30;
-    
-    isSubmittingRef.current = true;
-    hasSubmittedRef.current = true;
-    setSelectedAnswer(-1);
-    setShowResult(true);
-    
-    const finalTimeSpent = questionTimeLimit;
-    
-    try {
-      const quizResult = await onAnswer(currentQuestionIndex, -1, finalTimeSpent);
-      setResult(quizResult);
-    } catch (error) {
-      console.error("Error submitting timeout:", error);
-      isSubmittingRef.current = false;
-      hasSubmittedRef.current = false;
-      setSelectedAnswer(null);
-      setShowResult(false);
-    }
-  }, [currentQuestionIndex, questions, onAnswer]);
-
-  const handleNext = () => {
-    if (currentQuestionIndex < questions.length - 1) {
-      // Resetar timer ANTES de mudar índice para evitar race
-      const now = Date.now();
-      setStartTime(now);
-      setTimeSpent(0);
-      
-      const nextIndex = currentQuestionIndex + 1;
-      setCurrentQuestionIndex(nextIndex);
-      setSelectedAnswer(null);
-      setShowResult(false);
-      setResult(null);
-      
-      // Salvar progresso
-      if (onProgress) {
-        onProgress(nextIndex, result?.isCorrect ? 1 : 0);
-      }
-      // Refs resetados no useEffect após mudança de índice
-    } else {
-      onComplete();
-    }
-  };
-
-  const timeRemaining = Math.max(0, currentQuestion.timeLimit - timeSpent);
-  const timePercent = (timeRemaining / currentQuestion.timeLimit) * 100;
-
-  // Auto-submit quando tempo acabar (só dispara se não mostrou resultado ainda)
-  useEffect(() => {
-    if (timeRemaining <= 0 && !hasSubmittedRef.current && !showResult) {
-      handleTimeUp();
-    }
-  }, [timeRemaining, handleTimeUp, showResult]);
-
-  if (!currentQuestion) return null;
+  const total = round.questionIds.length;
+  const selected = round.answers[round.current];
+  const answered = selected !== null;
+  const correct = answered && selected === question.correctAnswer;
+  const isLast = round.current === total - 1;
+  const progress = ((round.current + (answered ? 1 : 0)) / total) * 100;
 
   return (
-    <div className="min-h-screen bg-background flex flex-col">
-      <div className="bg-card/95 backdrop-blur-sm p-4 flex items-center justify-between sticky top-0 z-10 border-b border-border">
-        <Button
-          variant="ghost"
-          size="sm"
-          className="text-foreground hover:bg-accent/20"
-          onClick={onComplete}
-          data-testid="button-back"
-        >
-          <ArrowLeft className="w-4 h-4 mr-2" />
-          Início
-        </Button>
-
-        <div className="text-foreground font-semibold text-lg" data-testid="text-progress">
-          {String(currentQuestionIndex + 1).padStart(2, '0')} / {String(totalQuestions).padStart(2, '0')}
+    <div className="min-h-[100dvh] bg-background flex flex-col">
+      <header className="sticky top-0 z-10 bg-background/95 backdrop-blur border-b border-border pt-[env(safe-area-inset-top)]">
+        <div className="mx-auto max-w-2xl h-14 px-2 flex items-center justify-between">
+          <Button variant="ghost" size="sm" onClick={onExit} className="h-11 text-foreground" data-testid="button-back">
+            <ArrowLeft className="w-4 h-4 mr-1" />
+            Sair
+          </Button>
+          <div className="text-center leading-tight">
+            <div className="text-foreground font-semibold tabular-nums" data-testid="text-progress">
+              {String(round.current + 1).padStart(2, "0")}/{String(total).padStart(2, "0")}
+            </div>
+            <div className="text-xs text-muted-foreground">{question.category}</div>
+          </div>
+          <div className="w-16 flex justify-end pr-2">
+            {timer && (
+              <CircularTimer
+                key={round.current}
+                duration={TIME_LIMIT}
+                isPaused={answered}
+                onTimeUp={() => onAnswer(TIMEOUT)}
+              />
+            )}
+          </div>
         </div>
+        <div className="h-1 bg-secondary">
+          <div className="h-full bg-primary transition-[width] duration-300" style={{ width: `${progress}%` }} />
+        </div>
+      </header>
 
-        <div className="w-20"></div>
-      </div>
+      <main className={`flex-1 px-4 pt-5 ${ESPACO_BARRA}`}>
+        <div className="mx-auto max-w-2xl space-y-5">
+          <h2 className="text-lg font-semibold leading-snug text-foreground" data-testid="text-question">
+            {question.question}
+          </h2>
 
-      <div className="bg-secondary h-2">
-        <motion.div
-          className="h-full bg-primary"
-          initial={{ width: 0 }}
-          animate={{ width: `${progressPercent}%` }}
-          transition={{ duration: 0.5, ease: "easeOut" }}
-        />
-      </div>
-
-      <div className="flex-1 p-4 flex items-center justify-center">
-        <div className="w-full max-w-2xl space-y-6">
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={currentQuestionIndex}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -20 }}
-              transition={{ duration: 0.3 }}
-              className="space-y-6"
-            >
-              <div className="bg-card rounded-3xl p-8 shadow-xl">
-                <Badge variant="secondary" className="mb-4 text-xs" data-testid="badge-category">
-                  {currentQuestion.category}
-                </Badge>
-                <h2 className="text-2xl md:text-3xl font-semibold text-card-foreground leading-tight" data-testid="text-question">
-                  {currentQuestion.question}
-                </h2>
-              </div>
-
-              <div className="space-y-3">
-                {currentQuestion.options.map((option, index) => {
-                  const isSelected = selectedAnswer === index;
-                  const isCorrect = showResult && result && index === result.correctAnswer;
-                  const isIncorrect = showResult && isSelected && result && !result.isCorrect;
-
-                  let bgColor = "bg-card hover:bg-secondary/10";
-                  let borderColor = "border-card-border";
-                  let textColor = "text-card-foreground";
-
-                  if (isCorrect) {
-                    bgColor = "bg-green-100 border-green-500";
-                    textColor = "text-green-900";
-                  } else if (isIncorrect) {
-                    bgColor = "bg-red-100 border-red-500";
-                    textColor = "text-red-900";
-                  }
-
-                  return (
-                    <motion.button
-                      key={index}
-                      onClick={() => handleAnswer(index)}
-                      disabled={selectedAnswer !== null || showResult}
-                      whileHover={{ scale: selectedAnswer === null ? 1.02 : 1 }}
-                      whileTap={{ scale: selectedAnswer === null ? 0.98 : 1 }}
-                      className={`w-full p-4 rounded-2xl border-2 transition-all duration-200 text-left flex items-center justify-between ${bgColor} ${borderColor} ${textColor} disabled:cursor-not-allowed`}
-                      data-testid={`button-answer-${index}`}
-                    >
-                      <span className="font-medium text-base">{option}</span>
-                      
-                      {isCorrect && (
-                        <div className="flex-shrink-0 w-8 h-8 rounded-full bg-green-500 flex items-center justify-center">
-                          <Check className="w-5 h-5 text-white" />
-                        </div>
-                      )}
-                      
-                      {isIncorrect && (
-                        <div className="flex-shrink-0 w-8 h-8 rounded-full bg-red-500 flex items-center justify-center">
-                          <X className="w-5 h-5 text-white" />
-                        </div>
-                      )}
-                    </motion.button>
-                  );
-                })}
-              </div>
-
-              {showResult && result && (
-                <motion.div
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="space-y-4"
+          <div className="space-y-3">
+            {question.options.map((option, index) => {
+              const isCorrect = answered && index === question.correctAnswer;
+              const isWrong = answered && index === selected && !isCorrect;
+              const tone = isCorrect
+                ? "border-[hsl(var(--success))] bg-[hsl(var(--success)/0.15)]"
+                : isWrong
+                  ? "border-destructive bg-destructive/15"
+                  : answered
+                    ? "border-border bg-card opacity-60"
+                    : "border-border bg-card active:border-primary";
+              return (
+                <button
+                  key={index}
+                  onClick={() => onAnswer(index)}
+                  disabled={answered}
+                  className={`w-full min-h-12 p-3 rounded-2xl border-2 text-left flex items-start gap-3 text-card-foreground transition-colors ${tone}`}
+                  data-testid={`button-answer-${index}`}
                 >
-                  <div className={`rounded-2xl p-6 text-center ${
-                    result.isCorrect
-                      ? "bg-green-100 border-2 border-green-500"
-                      : "bg-red-100 border-2 border-red-500"
-                  }`} data-testid="feedback-result">
-                    <h3 className={`text-2xl font-bold ${
-                      result.isCorrect ? "text-green-900" : "text-red-900"
-                    }`} data-testid="text-result-message">
-                      {result.isCorrect ? "Correto!" : "Incorreto"}
-                    </h3>
-                  </div>
-
-                  <div className="flex justify-center">
-                    <Button
-                      onClick={handleNext}
-                      className="bg-[hsl(var(--success))] hover:bg-[hsl(var(--success))]/90 text-white px-12 py-6 rounded-full text-lg font-semibold shadow-lg"
-                      data-testid="button-next"
-                    >
-                      {currentQuestionIndex < questions.length - 1 ? "Próxima" : "Ver Resultado"}
-                    </Button>
-                  </div>
-                </motion.div>
-              )}
-            </motion.div>
-          </AnimatePresence>
+                  <span
+                    className={`shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-sm font-bold ${
+                      isCorrect ? "bg-[hsl(var(--success))] text-background" : isWrong ? "bg-destructive text-background" : "bg-secondary"
+                    }`}
+                  >
+                    {LETTERS[index]}
+                  </span>
+                  <span className="flex-1 pt-0.5 text-base leading-snug">{option}</span>
+                  {isCorrect && <Check className="shrink-0 mt-1 w-5 h-5 text-[hsl(var(--success))]" />}
+                  {isWrong && <X className="shrink-0 mt-1 w-5 h-5 text-destructive" />}
+                </button>
+              );
+            })}
+          </div>
         </div>
-      </div>
+      </main>
+
+      <BarraAcao>
+        {!answered ? (
+          <p className="flex-1 h-12 flex items-center text-muted-foreground">Escolha uma alternativa</p>
+        ) : (
+          <>
+            <p
+              className={`flex-1 text-sm font-semibold leading-tight ${correct ? "text-[hsl(var(--success))]" : "text-destructive"}`}
+              data-testid="text-result-message"
+            >
+              {correct
+                ? "Correto"
+                : `${selected === TIMEOUT ? "Tempo esgotado. " : ""}Resposta certa: ${LETTERS[question.correctAnswer]}`}
+            </p>
+            <Button onClick={onNext} className="h-12 px-6 rounded-full text-base font-semibold" data-testid="button-next">
+              {isLast ? "Ver resultado" : "Próxima"}
+            </Button>
+          </>
+        )}
+      </BarraAcao>
     </div>
   );
 }
